@@ -1,7 +1,6 @@
 // assignment2_pointers.c
-// Purpose: Practice pointers: pass arrays as pointers, return via pointer parameters (void functions),
-//          and use pointer arithmetic when working with arrays.
-// NOTE TO MARKER: All totals are "returned" via pointer params; all array work uses pointer arithmetic.
+// Purpose: Practice pointers (arrays as pointers, return via pointer params, pointer arithmetic)
+// Prints EV sales with a Row Total column and a Year Total row (grand total bottom-right).
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,37 +9,33 @@
 #define COUNTRIES 5
 #define YEARS     4
 
-// ----------- Function Prototypes (all return void, values returned via pointer params) -----------
-// Compute totals for a single year (column) and a single country (row)
+// ---------- Prototypes (all return via pointer params; no array indexing inside work fns) ----------
 void computeYearTotal(const int *matrix, size_t rows, size_t cols, size_t yearIndex, long *outTotal);
 void computeCountryTotal(const int *matrix, size_t rows, size_t cols, size_t countryIndex, long *outTotal);
-
-// Compute all year totals and all country totals
-void computeAllYearTotals(const int *matrix, size_t rows, size_t cols, long *yearTotals /* out array len=cols */);
-void computeAllCountryTotals(const int *matrix, size_t rows, size_t cols, long *countryTotals /* out array len=rows */);
-
-// Compute grand total
+void computeAllYearTotals(const int *matrix, size_t rows, size_t cols, long *yearTotals /* len=cols */);
+void computeAllCountryTotals(const int *matrix, size_t rows, size_t cols, long *countryTotals /* len=rows */);
 void computeGrandTotal(const int *matrix, size_t rows, size_t cols, long *outGrandTotal);
 
-// Printing helpers (use only pointers inside)
-void printTableColored(const char *const *countryNames, const int *years, const int *matrix, size_t rows, size_t cols);
-void printTotalsColored(const long *yearTotals, const long *countryTotals, size_t rows, size_t cols, long grand);
+void printTableWithTotals(const char *const *countryNames,
+                          const int *years,
+                          const int *matrix, size_t rows, size_t cols,
+                          const long *countryTotals,
+                          const long *yearTotals,
+                          long grandTotal);
 
-// Utility: get element address via pointer arithmetic in a row-major 2D array
+// Address of element (r,c) for a row-major int matrix stored as a flat pointer
 static inline const int* at(const int *base, size_t cols, size_t r, size_t c) {
     return base + (r * cols + c);
 }
 
 int main(void) {
-    // Replace with your actual country names and years if your assignment specifies them.
+    // Labels (change if your assignment specifies other names/years)
     const char *countryNames[COUNTRIES] = {
         "China", "United States", "Germany", "United Kingdom", "France"
     };
     const int years[YEARS] = { 2021, 2022, 2023, 2024 };
 
-    // ====== DATA ======
-    // TODO: Replace SAMPLE DATA with your real Assignment 1/2 dataset.
-    // Matrix is COUNTRIES x YEARS (row-major). Using sample values only to demonstrate correctness.
+    // ====== DATA (replace with your real dataset to match your expected output) ======
     const int ev[COUNTRIES][YEARS] = {
         { 3500, 4200, 5600, 6100 }, // China
         { 1800, 2200, 3000, 3600 }, // United States
@@ -48,56 +43,49 @@ int main(void) {
         {  850, 1000, 1200, 1400 }, // United Kingdom
         {  700,  800,  950, 1100 }  // France
     };
-    // ===================
+    // ================================================================================
 
     long yearTotals[YEARS] = {0};
     long countryTotals[COUNTRIES] = {0};
     long grandTotal = 0;
 
-    // Print table first (colorized header)
-    printTableColored(countryNames, years, &ev[0][0], COUNTRIES, YEARS);
-
-    // Compute totals using pointer-based functions
+    // Compute all totals using pointer-based functions
     computeAllYearTotals(&ev[0][0], COUNTRIES, YEARS, yearTotals);
     computeAllCountryTotals(&ev[0][0], COUNTRIES, YEARS, countryTotals);
     computeGrandTotal(&ev[0][0], COUNTRIES, YEARS, &grandTotal);
 
-    // Show totals (colorized sections)
-    printTotalsColored(yearTotals, countryTotals, COUNTRIES, YEARS, grandTotal);
+    // Print a single integrated table with totals as final row/column
+    printTableWithTotals(countryNames, years, &ev[0][0], COUNTRIES, YEARS,
+                         countryTotals, yearTotals, grandTotal);
 
-    return 0; // (As per standard; see functions slide.)
+    return 0;
 }
 
 // --------------------------- Implementations ---------------------------
 
 void computeYearTotal(const int *matrix, size_t rows, size_t cols, size_t yearIndex, long *outTotal) {
-    // Preconditions: yearIndex < cols; outTotal != NULL
     long sum = 0;
-    // Walk down the column using pointer arithmetic only
     for (size_t r = 0; r < rows; ++r) {
         const int *elem = at(matrix, cols, r, yearIndex); // matrix + r*cols + yearIndex
         sum += *elem;
     }
-    *outTotal = sum; // "Return" via pointer param
+    *outTotal = sum;
 }
 
 void computeCountryTotal(const int *matrix, size_t rows, size_t cols, size_t countryIndex, long *outTotal) {
-    (void)rows; // unused, but kept for consistent signature
+    (void)rows; // not used here; keep for consistent signature
     long sum = 0;
-    // Starting pointer to the row's first element
     const int *rowPtr = matrix + (countryIndex * cols);
-    // Sum across the row using pointer arithmetic (no indexing)
     const int *p = rowPtr;
     const int *end = rowPtr + cols;
     while (p < end) {
         sum += *p;
-        ++p; // move to next year in this country
+        ++p;
     }
     *outTotal = sum;
 }
 
 void computeAllYearTotals(const int *matrix, size_t rows, size_t cols, long *yearTotals) {
-    // Fill output array via pointer parameters; the caller allocated it.
     for (size_t c = 0; c < cols; ++c) {
         computeYearTotal(matrix, rows, cols, c, &yearTotals[c]);
     }
@@ -111,7 +99,6 @@ void computeAllCountryTotals(const int *matrix, size_t rows, size_t cols, long *
 
 void computeGrandTotal(const int *matrix, size_t rows, size_t cols, long *outGrandTotal) {
     long sum = 0;
-    // Walk the entire matrix with one linear pointer
     const int *p = matrix;
     const int *end = matrix + (rows * cols);
     while (p < end) {
@@ -121,49 +108,43 @@ void computeGrandTotal(const int *matrix, size_t rows, size_t cols, long *outGra
     *outGrandTotal = sum;
 }
 
-void printTableColored(const char *const *countryNames, const int *years, const int *matrix, size_t rows, size_t cols) {
-    // ANSI colors (simple) — ok to use as ordinary strings
-    const char *BOLD = "\x1b[1m";
-    const char *CYAN = "\x1b[36m";
-    const char *RESET = "\x1b[0m";
+void printTableWithTotals(const char *const *countryNames,
+                          const int *years,
+                          const int *matrix, size_t rows, size_t cols,
+                          const long *countryTotals,
+                          const long *yearTotals,
+                          long grandTotal)
+{
+    const char *BOLD   = "\x1b[1m";
+    const char *CYAN   = "\x1b[36m";
+    const char *GREEN  = "\x1b[32m";
+    const char *YELLOW = "\x1b[33m";
+    const char *RESET  = "\x1b[0m";
 
+    // Title
     printf("%s%sEV Sales Table (Countries x Years)%s\n", BOLD, CYAN, RESET);
 
-    // Header
+    // Header row: years + "Row Total" column
     printf("%-18s", "Country");
     for (size_t c = 0; c < cols; ++c) {
         printf("%10d", years[c]);
     }
-    printf("\n");
+    printf("%s%14s%s\n", BOLD, "Row Total", RESET);
 
-    // Rows
+    // Body: each country row + its row total
     for (size_t r = 0; r < rows; ++r) {
         printf("%-18s", countryNames[r]);
         for (size_t c = 0; c < cols; ++c) {
             const int *elem = at(matrix, cols, r, c);
             printf("%10d", *elem);
         }
-        printf("\n");
+        printf("%s%14ld%s\n", GREEN, countryTotals[r], RESET);
     }
-}
 
-void printTotalsColored(const long *yearTotals, const long *countryTotals, size_t rows, size_t cols, long grand) {
-    const char *GREEN = "\x1b[32m";
-    const char *YELLOW = "\x1b[33m";
-    const char *RESET = "\x1b[0m";
-
-    // Year totals
-    printf("\n%sYear Totals:%s\n", GREEN, RESET);
+    // Footer: year totals row + grand total in bottom-right
+    printf("%-18s", "Year Total");
     for (size_t c = 0; c < cols; ++c) {
-        printf("  Year %zu total = %ld\n", c + 1, yearTotals[c]);
+        printf("%s%10ld%s", GREEN, yearTotals[c], RESET);
     }
-
-    // Country totals
-    printf("\n%sCountry Totals:%s\n", GREEN, RESET);
-    for (size_t r = 0; r < rows; ++r) {
-        printf("  Country %zu total = %ld\n", r + 1, countryTotals[r]);
-    }
-
-    // Grand total
-    printf("\n%sGrand Total = %ld%s\n", YELLOW, grand, RESET);
+    printf("%s%14ld%s\n", YELLOW, grandTotal, RESET);
 }
